@@ -3,30 +3,37 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.util.ArrayList;
+import java.util.Scanner;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.HashMap;
+
 public class RecipeApp {
     public static void main(String[] args) throws Exception {
-        ArrayList<String> recipeIds = organizingRecipes(recipeSearch(userInput()));
-        selectingRecipe(recipeIds);
-    }
-
-    public static String userInput(){
-        //Asks for the user to input a ingredient 
+        //Asking the user to search and ingedient
         System.out.println("Please enter an ingredient to search for recipes: ");
-        try (java.util.Scanner scanner = new java.util.Scanner(System.in)) {
-            String ingredient = scanner.nextLine();
-            //removing the extra spaces
-            ingredient = ingredient.trim();
-            //turing it into lower case
-            ingredient = ingredient.toLowerCase();
-            //Returning the ingredient inputted by the user
-            return ingredient;
-        }
+        java.util.Scanner scanner = new java.util.Scanner(System.in);
+
+        String response = recipeSearch(userInput(scanner));
+
+        HashMap<String, String> recipes = organizingRecipes(response);
+
+        String selected = selectingRecipe(recipes, scanner);
+
+        recipeDetails(selected);
+
+        scanner.close();
     }
 
+    public static String userInput(Scanner scanner){
+        String ingredient = scanner.nextLine();
+        //Returning userinput
+        return ingredient.trim().toLowerCase();
+    }
+
+    //checking if the user's input can be searched
     public static String recipeSearch(String ingredient) throws IOException, InterruptedException {
         //Importing the API 
         //Fix this where it's not hardcoded if possible.
@@ -40,74 +47,101 @@ public class RecipeApp {
 
         //Checking if the response is successful
         if (response.statusCode() == 200) {
-            //System.out.println("API request successful!");
+            System.out.println("API request successful!");
             return response.body();
             // Process the response data here
         } else {
-            //System.out.println("API request failed with status code: " + response.statusCode());
+            System.out.println("API request failed with status code: " + response.statusCode());
             return "";
         }
     }
 
-    public static ArrayList<String> organizingRecipes(String recipeResponse) throws Exception {
+    //Using a hashmap to keep the title and discription together
+    public static HashMap<String, String> organizingRecipes(String recipeResponse) throws Exception {
+        //Creating a new HashMap to add the names and discription
+        HashMap<String, String> recipeDetails = new HashMap<>();
+
         //Check if the reponse from recipeSearch method is empty
         if (recipeResponse == null || recipeResponse.isEmpty()){
             System.out.println("No recipe data availabe.");
-            return new ArrayList<>();
+            return recipeDetails; 
         }
 
-        //Converting the reponse from all together into a list
+        //Converting the reponse from recipeSearch into a list
         JSONArray recipesList = new JSONArray(recipeResponse);
 
-        //Creating a new Array list to add the names of the recipes into one list:
-        ArrayList<String> recipeNames = new ArrayList<>();
-        ArrayList<String> recipeIds = new ArrayList<>();
-
-        //Adding the names of the recipe into the list
+        //Using a for loop to go though the recipe and putting it into the HashMap
         for (int i = 0; i < recipesList.length(); i++){
             JSONObject recipe = (JSONObject) recipesList.get(i);
-            String title = recipe.getString("title");
-            recipeNames.add(title);
+            recipeDetails.put(recipe.getString("title"), Integer.toString(recipe.getInt("id")));
         }
 
-        //Adding the Id of the recipe into the list
-        //CHANGE THIS TO WHERE ITS A LIST OF ASKING IT TO GET MULTIPLE STUFF THATS NEEDED RATHER THAN THE ID
-        for (int i = 0; i < recipesList.length(); i++){
-            JSONObject recipe = (JSONObject) recipesList.get(i);
-            String ids = Integer.toString(recipe.getInt("id"));
-            recipeIds.add(ids);
+        //Printing out what was found
+        System.out.println("Number of recipes found: " + recipeDetails.size());
+        for (String details : recipeDetails.keySet()){
+            System.out.println(details);
         }
-
-        //Displaying the number of recipes found
-        System.out.println("Number of recipes found: " + recipeNames.size());
-        //Printing out each recipe
-        int i = 1;
-        for (String name : recipeNames){
-            System.out.println(i + "." + name);
-            i ++;
-        }
-        //Returning the ids of the recipes
-        return recipeIds;
+        return recipeDetails;
     }
 
-    // ALSO FIX THIS WHERE IT'S ABLE TO TAKE THE PERAMETER OF THE STUFF NEEDED FOR THE RECEPIE
-    public static void selectingRecipe(ArrayList<String> recipesIds){
-        //Takes the ArrayList from organizingRecipes
-        //Keeps the user from entering a number that's outside of range
-        try (java.util.Scanner scanner = new java.util.Scanner(System.in)) {
-            System.out.println("Select a number between: 1 to " + recipesIds.size());
-            String userInput = scanner.nextLine().trim();
-            int numPicked = Integer.parseInt(userInput);
-            
-            //A while loop to check to be sure it's in range
-            while (numPicked < 1 || numPicked > recipesIds.size()){
-                System.out.println("Huh, seems like that number isnt here. Choose again!");
-                userInput = scanner.nextLine().trim();
-                numPicked = Integer.parseInt(userInput);
+    //Having the user pick the recipe
+    public static String selectingRecipe(HashMap<String, String> recipes, Scanner scanner){
+        //Check if the HashMap is empty first 
+        if (recipes.isEmpty()){
+            System.out.println("No recipes are available to select");
+            return "";
+        } else {
+            System.out.println("Enter title to see recipe: ");
+
+            String userPicked = scanner.nextLine().trim();
+
+            while(!recipes.containsKey(userPicked)){
+                System.out.println("Uh oh. Seems like that's not on the list. Please enter a valid title: ");
+                userPicked = scanner.nextLine().trim();
             }
+
+            return recipes.get(userPicked);
         }
     }
-    //Possible more ideas to add:
-    //A method where the user can pick the title and see how the recipe looks
-    //HUGE MAYBE: showing the images of how to recipe looks.
+
+    //A method where it displays all the details of the recipe
+    public static void recipeDetails(String recipeID) throws IOException, InterruptedException{
+        //Checking if recipeID has something first
+        if (recipeID == null || recipeID.isEmpty()){
+            System.out.println("Nothing was selected.");
+            return;
+        }
+
+        //Getting the information from spoonacular again
+        String apiKey = "b411b9d9ed3c41dc83046d3f4cc0db24";
+        String apiUrl = "https://api.spoonacular.com/recipes/" + recipeID + "/information?apiKey=" + apiKey;
+
+        HttpClient client = HttpClient.newHttpClient();
+        HttpRequest request = HttpRequest.newBuilder().uri(URI.create(apiUrl)).build();
+        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+
+        //Checking if response is successful
+        if (response.statusCode() == 200){
+            //Having a JSONObject to get recipe details
+            JSONObject recipe = new JSONObject(response.body());
+
+            //Printing out the details
+            //Printing title
+            System.out.println("\n --- " + recipe.getString("title") + "---");
+            //Printing time in minutes
+            System.out.println("Time amount: " + recipe.optInt("readyInMinutes") + " minutes");
+            //Getting the ingredients
+            JSONArray ingredients = recipe.getJSONArray("extendedIngredients");
+            //Printing the ingredients
+            System.out.println("\nIngerdients: ");
+
+            for (int i = 0; i < ingredients.length(); i++){
+                JSONObject ingredient = ingredients.getJSONObject(i);
+                System.out.println("- " + ingredient.getString("original"));
+            }
+        } else {
+            System.out.println("Failed to retrieve recipe details");
+            System.out.println("Status code: " + response.statusCode());
+        }
+    }
 }
