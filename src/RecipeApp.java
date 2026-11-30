@@ -12,7 +12,7 @@ import java.util.HashMap;
 
 public class RecipeApp {
     public static void main(String[] args) throws Exception {
-        //Asking the user to search and ingedient
+        //Asking the user to search and ingredient
         System.out.println("Please enter an ingredient to search for recipes: ");
         java.util.Scanner scanner = new java.util.Scanner(System.in);
 
@@ -56,18 +56,18 @@ public class RecipeApp {
         }
     }
 
-    //Using a hashmap to keep the title and discription together
+    //Using a hashmap to keep the title and description together
     public static HashMap<String, String> organizingRecipes(String recipeResponse) throws Exception {
-        //Creating a new HashMap to add the names and discription
+        //Creating a new HashMap to add the names and description
         HashMap<String, String> recipeDetails = new HashMap<>();
 
-        //Check if the reponse from recipeSearch method is empty
+        //Check if the response from recipeSearch method is empty
         if (recipeResponse == null || recipeResponse.isEmpty()){
-            System.out.println("No recipe data availabe.");
+            System.out.println("No recipe data available.");
             return recipeDetails; 
         }
 
-        //Converting the reponse from recipeSearch into a list
+        //Converting the response from recipeSearch into a list
         JSONArray recipesList = new JSONArray(recipeResponse);
 
         //Using a for loop to go though the recipe and putting it into the HashMap
@@ -112,7 +112,7 @@ public class RecipeApp {
             return;
         }
 
-        //Getting the information from spoonacular again
+        //Getting the information from spoonacular again this time from new url
         String apiKey = "b411b9d9ed3c41dc83046d3f4cc0db24";
         String apiUrl = "https://api.spoonacular.com/recipes/" + recipeID + "/information?apiKey=" + apiKey;
 
@@ -133,12 +133,17 @@ public class RecipeApp {
             //Getting the ingredients
             JSONArray ingredients = recipe.getJSONArray("extendedIngredients");
             //Printing the ingredients
-            System.out.println("\nIngerdients: ");
+            System.out.println("\nIngredients: ");
 
             for (int i = 0; i < ingredients.length(); i++){
                 JSONObject ingredient = ingredients.getJSONObject(i);
                 System.out.println("- " + ingredient.getString("original"));
             }
+
+            //printing out the instructions for the recipe
+            System.out.println("\nInstructions:");
+            System.out.println(recipe.optString("instructions", ""));
+
         } else {
             System.out.println("Failed to retrieve recipe details");
             System.out.println("Status code: " + response.statusCode());
